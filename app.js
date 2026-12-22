@@ -177,7 +177,8 @@ function hasProgram() { return !!(S.data && S.data.activeProgramId); }
 function activeProgram() {
   const d = S.data;
   if (!d.activeProgramId || d.activeProgramId === 'pplul') return PROG;
-  return (d.programs || []).find((p) => p.id === d.activeProgramId) || PROG;
+  const found = (d.programs || []).find((p) => p.id === d.activeProgramId);
+  return (found && Array.isArray(found.sessions) && found.sessions.length) ? found : PROG;
 }
 function nextSession() {
   const p = activeProgram();
@@ -636,7 +637,8 @@ function programById(id) { return allPrograms().find((p) => p.id === id) || PROG
 
 function renderPrograms() {
   const active = activeProgram();
-  const mine = S.data.programs || [];
+  // أي برنامج مكسور أو ناقص جلسات مايكسرش الشاشة — بنستبعده بدل ما نقع
+  const mine = (S.data.programs || []).filter((p) => p && Array.isArray(p.sessions) && p.sessions.length);
   $('#programsBody').innerHTML = `
     <div class="prog-card">
       <div class="prog-top"><span class="pill">برنامجك الحالي</span><span class="hero-tag">${active.source === 'ai' ? 'من المدرب الذكي' : esc(PROG.sourceName)}</span></div>
