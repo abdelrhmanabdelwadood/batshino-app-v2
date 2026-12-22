@@ -133,6 +133,8 @@ async function verifyCode() {
   S.auth = { email: '', stage: 'email', devCode: '', timer: 0, busy: false };
   S.coach = null; S.session = null; S.ptab = 'history'; S.modal = null;
   await loadUserData();
+  try { await Store.pullRemote(); } catch (e) {}
+  await loadUserData();
   const imported = await Store.importAssignments();
   if (imported) { await loadUserData(); setTimeout(() => toast('الكوتش بعتلك برنامج — تلاقيه في «برامجي»'), 700); }
   go('home');
@@ -237,7 +239,7 @@ function renderHome() {
   $('#homeBody').innerHTML = `
     ${syncBarHTML()}
     <p class="greet">أهلاً${name ? ' يا ' + esc(name) : ' يا وحش'}</p>
-    <h1 class="h1">${draft ? 'عندك تمرينة <span class="accent">مفتوحة</span>' : 'جاهز لتمرينة <span class="accent">النهارده</span>؟'}</h1>
+    <h1 class="h1">${draft ? 'عندك تمرينة <span class="accent">مفتوحة</span>' : hasProgram() ? 'جاهز لتمرينة <span class="accent">النهارده</span>؟' : 'أهلاً بيك في <span class="accent">باتشينو</span>'}</h1>
 
     <div class="week">${week.map((x) => `
       <div class="day ${x.done ? 'done' : ''} ${x.today ? 'today' : ''}"><span>${x.label}</span><b>${x.day}</b><i></i></div>`).join('')}
@@ -1156,7 +1158,10 @@ window.addEventListener('offline', () => {
 /* ---------------- boot ---------------- */
 async function boot() {
   if (Store.ensureSession) { try { await Store.ensureSession(); } catch (e) {} }
-  if (Store.currentUser()) { await loadUserData(); go('home'); Store.flush(); }
+  if (Store.currentUser()) {
+    try { await Store.pullRemote(); } catch (e) {}
+    await loadUserData(); go('home'); Store.flush();
+  }
   else go('auth');
   if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
     navigator.serviceWorker.register('sw.js').catch(() => {});
