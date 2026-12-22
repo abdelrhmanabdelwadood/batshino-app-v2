@@ -446,17 +446,14 @@ function renderLog() {
           <div class="ex-head-txt"><h2>${esc(info.ar)}</h2><p>${esc(info.m)} · ${esc(info.eq)} · ${wsets} مجموعات شغل</p></div>
           <svg class="chev" viewBox="0 0 24 24">${icon('chev')}</svg>
         </button>
-        ${last ? `<div class="last-perf"><svg viewBox="0 0 24 24">${icon('clock')}</svg>آخر مرة: <span dir="ltr">${last.sets.map((x) => fmt(x.w || 0) + '×' + x.r).join(' · ')}</span></div>`
-          : (e.sets.some((x) => x.ref != null) ? `<div class="last-perf ref"><svg viewBox="0 0 24 24">${icon('clock')}</svg>وزن البرنامج للاسترشاد: <span dir="ltr">${e.sets.map((x) => (x.ref == null ? '—' : fmt(x.ref)) + '×' + x.r).join(' · ')}</span></div>` : '')}
-        <div class="sets-head"><span>المجموعة</span><span>الوزن كجم</span><span>العدات</span><span></span></div>
         ${e.sets.map((x, i) => `
           <div class="set-row ${x.done ? 'done' : ''}" data-ex="${e.id}" data-i="${i}">
             <span class="set-n ${x.t === 'w' ? 'warm' : ''}">${x.t === 'w' ? 'W' : i + 1}</span>
             <div class="step"><button data-w="1">+</button><b>${x.w == null ? '—' : fmt(x.w)}</b><button data-w="-1">−</button></div>
             <div class="step"><button data-r="1">+</button><b>${x.r}</b><button data-r="-1">−</button></div>
-            <button class="check" data-check="1" aria-label="تم"><svg viewBox="0 0 24 24">${icon('check')}</svg></button>
+            <button class="check check-wide" data-check="1" aria-label="خلصت المجموعة">خلصت</button>
           </div>`).join('')}
-        <button class="ghost-mini add-set" data-addset="${e.id}">+ أضف مجموعة</button>
+        <button class="ghost-mini add-set" data-addset="${e.id}">+ مجموعة زيادة</button>
       </div>`;
     }).join('')}
 
@@ -543,7 +540,7 @@ function renderLibrary() {
     const media = (window.MEDIA || {})[e.id];
     return `<li><button class="lib-item" data-exinfo="${e.id}">
       ${media ? `<img class="lib-thumb" src="${media.imgs[0]}" alt="" loading="lazy">` : `<div class="ex-ico"><svg viewBox="0 0 24 24">${icon('dumbbell')}</svg></div>`}
-      <div class="lib-main"><b>${esc(e.ar)}</b><span>${esc(e.sec)} · ${esc(e.eq)}</span></div>
+      <div class="lib-main"><b>${esc(e.ar)}</b></div>
       <span class="lib-tag">${esc(e.m)}</span>
     </button></li>`; }).join('');
   $('#libEmpty').hidden = rows.length > 0;
