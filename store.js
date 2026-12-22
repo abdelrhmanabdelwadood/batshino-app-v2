@@ -36,7 +36,7 @@ window.Store = (function () {
     workouts: [],
     draft: null,
     programs: [],            // برامج المستخدم (من المدرب الذكي أو المبنية يدوي)
-    activeProgramId: 'pplul',
+    activeProgramId: null,   // الحساب الجديد يبدأ من غير برنامج — المستخدم يختار
     rotation: 0,
     loads: {},
     coach: []                // آخر رسايل المدرب الذكي
@@ -126,7 +126,14 @@ window.Store = (function () {
     if (Date.now() > s.exp) { del(K.session); return null; }
     return { email: s.email };
   }
-  function signOut() { del(K.session); sbSetSession(null); }
+  async function signOut() {
+    const u = currentUser();
+    try { await flush(); } catch (e) {}
+    // لو كل حاجة اتزامنت، امسح نسخة الجهاز — الحساب التاني يبدأ نضيف ومفيهوش أي أثر
+    if (u && queue(u.email).length === 0) { del(K.user(u.email)); del(lastKey(u.email)); }
+    cache = null; cacheEmail = null;
+    del(K.session); sbSetSession(null);
+  }
 
   // تجديد توكن Supabase قبل ما ينتهي، عشان المزامنة تفضل شغالة بعد ساعة
   async function ensureSession() {
