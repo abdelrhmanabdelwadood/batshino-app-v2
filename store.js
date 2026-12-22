@@ -53,7 +53,8 @@ window.Store = (function () {
       Authorization: 'Bearer ' + ((sess && sess.access_token) || CONFIG.supabaseKey),
       'Content-Type': 'application/json'
     }, o.headers || {});
-    const res = await fetch(CONFIG.supabaseUrl + path, { method: o.method || 'GET', headers, body: o.body ? JSON.stringify(o.body) : undefined });
+    // no-store: من غيرها المتصفح بيرجّع رد قديم مخزّن، والسحب بياخد إعدادات قديمة
+    const res = await fetch(CONFIG.supabaseUrl + path, { method: o.method || 'GET', headers, cache: 'no-store', body: o.body ? JSON.stringify(o.body) : undefined });
     const text = await res.text();
     let data = null;
     try { data = text ? JSON.parse(text) : null; } catch (e) { data = text; }
