@@ -151,6 +151,7 @@ window.Store = (function () {
   async function getData() {
     const u = currentUser();
     if (!u) return null;
+    await ensureSession();
     if (cache && cacheEmail === u.email) return cache;
     const raw = read(K.user(u.email), null) || emptyUser();
     cache = Object.assign(emptyUser(), raw);
