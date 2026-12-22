@@ -210,8 +210,12 @@ window.Store = (function () {
         } else if (op.type === 'program.delete') {
           await sb('/rest/v1/programs?id=eq.' + encodeURIComponent(op.payload.id), { method: 'DELETE' });
         } else if (op.type === 'settings.upsert') {
+          // user_id لازم في الـ body: سياسة profiles بترفض أي صف من غير user_id = auth.uid()
+          const sess = sbSession();
+          const uid = sess && sess.user && sess.user.id;
+          if (!uid) throw new Error('مفيش جلسة');
           await sb('/rest/v1/profiles?on_conflict=user_id', { method: 'POST', headers: { Prefer: 'resolution=merge-duplicates' },
-            body: [{ settings: op.payload }] });
+            body: [{ user_id: uid, settings: op.payload }] });
         } else if (op.type === 'coach.assign') {
           await sb('/rest/v1/coach_clients', { method: 'POST', body: [{ client_email: op.payload.clientEmail, program_id: op.payload.programId, program: op.payload.program }] });
         }
@@ -363,6 +367,8 @@ window.Store = (function () {
     const out = await patch((d) => { d.activeProgramId = id; d.rotation = 0; return d; });
     // البرنامج المختار بيتحفظ على السيرفر جوه settings عشان ميرجعش فاضي بعد الخروج والدخول
     enqueue({ type: 'settings.upsert', payload: Object.assign({}, out.settings, { activeProgramId: id || null }) });
+    // نرفعه على السيرفر فورًا — لو المستخدم قفل وفتح على جهاز تاني يلاقي اختياره
+    try { await flush(); } catch (e) {}
     return out;
   }
   async function saveCoach(msgs) { return patch((d) => { d.coach = msgs.slice(-40); return d; }); }
