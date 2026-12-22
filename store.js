@@ -92,6 +92,8 @@ window.Store = (function () {
         const sess = await sb('/auth/v1/verify', { method: 'POST', body: { email, token: code, type: 'email' } });
         if (!sess || !sess.access_token) throw new Error('رد غير متوقع');
         sbSetSession(sess);
+        // الجلسة المحلية هي اللي التطبيق بيقراها عند الإقلاع — من غيرها الدخول بيضيع بعد أول شاشة
+        write(K.session, { email, exp: Date.now() + CONFIG.sessionTTL * 1000 });
         if (!read(K.user(email), null)) write(K.user(email), emptyUser());
         return { ok: true, user: { email }, remote: true };
       } catch (e) {
@@ -118,7 +120,31 @@ window.Store = (function () {
     if (Date.now() > s.exp) { del(K.session); return null; }
     return { email: s.email };
   }
-  function signOut() { del(K.session); }
+  function signOut() { del(K.session); sbSetSession(null); }
+
+  // تجديد توكن Supabase قبل ما ينتهي، عشان المزامنة تفضل شغالة بعد ساعة
+  async function ensureSession() {
+    const s = read(K.session, null);
+    if (!s) return null;
+    const sbSess = sbSession();
+    if (!sbSess || !sbSess.refresh_token) return s;
+    const expMs = sbSess.expires_at ? sbSess.expires_at * 1000 : 0;
+    if (expMs && Date.now() < expMs - 60000) return s;
+    try {
+      const res = await fetch(CONFIG.supabaseUrl + '/auth/v1/token?grant_type=refresh_token', {
+        method: 'POST',
+        headers: { apikey: CONFIG.supabaseKey, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ refresh_token: sbSess.refresh_token })
+      });
+      const j = await res.json();
+      if (!res.ok || !j.access_token) throw new Error((j && (j.error_description || j.error)) || ('HTTP ' + res.status));
+      sbSetSession(j);
+      write(K.session, { email: s.email, exp: Date.now() + CONFIG.sessionTTL * 1000 });
+    } catch (e) {
+      CONFIG._refreshError = e.message; // منمسحش الجلسة المحلية — البيانات لسه على الجهاز
+    }
+    return read(K.session, null);
+  }
 
   /* ---------------- data ---------------- */
   let cache = null, cacheEmail = null;
@@ -328,7 +354,7 @@ window.Store = (function () {
   }
 
   return {
-    CONFIG, requestCode, verifyCode, currentUser, signOut,
+    CONFIG, requestCode, verifyCode, currentUser, signOut, ensureSession,
     getData, saveData, patch, resetCache,
     addWorkout, deleteWorkout, saveDraft, clearDraft, saveSettings, saveProgram, setLoad,
     addProgram, updateProgram, deleteProgram, setActiveProgram, saveCoach,
