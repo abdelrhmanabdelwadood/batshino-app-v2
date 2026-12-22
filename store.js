@@ -74,10 +74,16 @@ window.Store = (function () {
       try {
         await sb('/auth/v1/otp', { method: 'POST', body: { email, create_user: true } });
         del(K.code);
+        CONFIG._fallbackReason = null;
         return { ok: true, remote: true };
       } catch (e) {
+        const m = String((e && e.message) || '');
+        // لو السيرفر بيرفض الطلبات المتكررة: مننزلش لوضع محلي بصمت — نقول للمستخدم يستنى
+        if (/only request this after|rate limit|too many/i.test(m)) {
+          return { ok: false, error: 'استنى شوية قبل ما تطلب كود جديد — السيرفر بيرفض الطلبات المتكررة بسرعة.' };
+        }
         // السيرفر مش متاح (أو SMTP لسه مش متظبط): بنكمل بالوضع المحلي وبنقول للمستخدم
-        CONFIG._fallbackReason = e.message;
+        CONFIG._fallbackReason = m;
       }
     }
     const code = String(Math.floor(100000 + Math.random() * 900000));
