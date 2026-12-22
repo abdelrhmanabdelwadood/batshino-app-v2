@@ -1,5 +1,5 @@
 /* Service worker — التطبيق يشتغل من غير نت بعد أول زيارة */
-const VERSION = 'bf-v1.4.1';
+const VERSION = 'bf-v1.4.2';
 const CORE = [
   './', 'index.html', 'style.css', 'manifest.webmanifest',
   'config.js', 'exercises.js', 'media.js', 'guide.js', 'ready.js', 'program.js', 'coach.js', 'store.js', 'app.js',
