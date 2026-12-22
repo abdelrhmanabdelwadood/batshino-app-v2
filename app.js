@@ -5,7 +5,8 @@ const EXB = {};
 window.EXERCISES.forEach((e) => { EXB[e.id] = e; });
 const ex = (id) => EXB[id] || { id, ar: id, en: id, m: '—', sec: '—', eq: '—', cue: '' };
 const PROG = window.PROGRAM;
-const sessionById = (id) => PROG.sessions.find((s) => s.id === id) || PROG.sessions[0];
+const FREE = { id: 'free', name: 'Free', ar: 'تمرينة حرة', ex: [] };
+const sessionById = (id) => (id === 'free' ? FREE : PROG.sessions.find((s) => s.id === id) || PROG.sessions[0]);
 
 const fmt = (n) => {
   const v = Math.round(Number(n) * 10) / 10;
@@ -170,6 +171,7 @@ function weekVolume(days) {
   const from = Date.now() - days * 86400000;
   return S.data.workouts.filter((w) => new Date(w.date).getTime() >= from).reduce((a, w) => a + workoutVolume(w), 0);
 }
+function hasProgram() { return !!(S.data && S.data.activeProgramId); }
 function activeProgram() {
   const d = S.data;
   if (!d.activeProgramId || d.activeProgramId === 'pplul') return PROG;
@@ -241,7 +243,15 @@ function renderHome() {
       <div class="day ${x.done ? 'done' : ''} ${x.today ? 'today' : ''}"><span>${x.label}</span><b>${x.day}</b><i></i></div>`).join('')}
     </div>
 
-    ${draft ? `
+    ${!draft && !hasProgram() ? `
+    <div class="hero-card">
+      <div class="hero-glow"></div>
+      <div class="hero-top"><span class="pill">البداية</span><span class="hero-tag">من غير برنامج</span></div>
+      <h2 class="hero-title">اختار برنامجك</h2>
+      <p class="hero-meta">اختار من الجداول الجاهزة أو ابدأ تمرينة فاضية وابنِها بنفسك.</p>
+      <button class="btn btn-primary btn-block" data-go="programs">اختار برنامج</button>
+      <button class="btn btn-ghost btn-block mt8" data-start="free">ابدأ تمرينة فاضية</button>
+    </div>` : draft ? `
     <div class="hero-card">
       <div class="hero-glow"></div>
       <div class="hero-top"><span class="pill">تمرينة مفتوحة</span><span class="hero-tag">${esc(sessionById(draft.sessionId).name)}</span></div>
@@ -264,10 +274,10 @@ function renderHome() {
       <button class="btn btn-ghost btn-block mt8" data-pick="1">اختار جلسة تانية</button>
     </div>`}
 
-    <div class="stats">
+    ${hasProgram() ? `<div class="stats">
       <div class="stat"><span class="stat-k">حجم الأسبوع</span><b class="stat-v">${fmt(weekVolume(7) / 1000)}<span>طن</span></b><em>آخر 7 أيام</em></div>
       <div class="stat"><span class="stat-k">تمرينات الأسبوع</span><b class="stat-v">${S.data.workouts.filter((w) => new Date(w.date).getTime() >= Date.now() - 7 * 86400000).length}</b><em>من ${activeProgram().sessions.length} جلسات</em></div>
-    </div>
+    </div>` : ''}
 
     <div class="section-head"><h3>آخر التمرينات</h3><button class="link" data-go="progress">السجل كامل</button></div>
     ${recent.length ? `<ul class="last-list">${recent.map((w) => `
@@ -275,12 +285,12 @@ function renderHome() {
       <span class="delta" dir="ltr">${Math.round(w.durationSec / 60)}د</span></li>`).join('')}</ul>`
       : `<div class="empty"><b>لسه مفيش تمرينات متسجلة</b><span>ابدأ أول تمرينة وهتلاقي سجلك وأرقامك هنا.</span></div>`}
 
-    <div class="section-head"><h3>برنامجك</h3><button class="link" data-go="programs">التفاصيل</button></div>
+    ${hasProgram() ? `<div class="section-head"><h3>برنامجك</h3><button class="link" data-go="programs">التفاصيل</button></div>
     <button class="row-card" data-go="programs">
       <div class="ex-ico"><svg viewBox="0 0 24 24">${icon('dumbbell')}</svg></div>
       <div class="lib-main"><b>${esc(activeProgram().name)}</b><span>${activeProgram().sessions.length} جلسات · ${esc(activeProgram().source === 'ai' ? 'من المدرب الذكي' : PROG.level)}</span></div>
       <svg class="chev" viewBox="0 0 24 24">${icon('chev')}</svg>
-    </button>
+    </button>` : ''}
 
     <div class="section-head"><h3>وضع الكوتش</h3><button class="link" data-go="clients">عملائي</button></div>
     <button class="row-card" data-go="clients">
@@ -972,7 +982,7 @@ document.addEventListener('click', async (ev) => {
     return renderModal();
   }
   if (d.logout) {
-    S.modal = { type: 'confirm', title: 'تخرج من الحساب؟', text: 'بياناتك هتفضل محفوظة، وهتحتاج كود جديد للدخول.', ok: 'اخرج', onConfirm: () => { Store.signOut(); S.data = null; S.session = null; S.coach = null; S.modal = null; closeModal(); go('auth'); } };
+    S.modal = { type: 'confirm', title: 'تخرج من الحساب؟', text: 'بياناتك هتفضل محفوظة، وهتحتاج كود جديد للدخول.', ok: 'اخرج', onConfirm: async () => { await Store.signOut(); S.data = null; S.session = null; S.coach = null; S.modal = null; closeModal(); go('auth'); } };
     return renderModal();
   }
 
@@ -1145,6 +1155,7 @@ window.addEventListener('offline', () => {
 
 /* ---------------- boot ---------------- */
 async function boot() {
+  if (Store.ensureSession) { try { await Store.ensureSession(); } catch (e) {} }
   if (Store.currentUser()) { await loadUserData(); go('home'); Store.flush(); }
   else go('auth');
   if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
