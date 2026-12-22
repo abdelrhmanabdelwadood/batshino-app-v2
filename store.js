@@ -285,7 +285,12 @@ window.Store = (function () {
       (programs || []).forEach((r) => { if (r.payload && r.payload.id) pById.set(r.payload.id, r.payload); });
       (assigned || []).forEach((r) => { if (r.program && r.program.id) pById.set(r.program.id, Object.assign({ source: 'coach' }, r.program)); });
       local.programs = Array.from(pById.values());
-      if (profiles && profiles[0] && profiles[0].settings) local.settings = Object.assign(local.settings, profiles[0].settings);
+      if (profiles && profiles[0] && profiles[0].settings) {
+        local.settings = Object.assign(local.settings, profiles[0].settings);
+        if (profiles[0].settings.activeProgramId !== undefined && profiles[0].settings.activeProgramId !== null) {
+          local.activeProgramId = profiles[0].settings.activeProgramId;
+        }
+      }
       write(K.user(u.email), local);
       resetCache();
       emitSync();
@@ -348,13 +353,18 @@ window.Store = (function () {
   }
   async function saveDraft(draft) { return patch((d) => { d.draft = draft; return d; }); }
   async function clearDraft() { return patch((d) => { d.draft = null; return d; }); }
-  async function saveSettings(s) { const out = await patch((d) => { d.settings = Object.assign(d.settings, s); return d; }); enqueue({ type: 'settings.upsert', payload: out.settings }); return out; }
+  async function saveSettings(s) { const out = await patch((d) => { d.settings = Object.assign(d.settings, s); return d; }); enqueue({ type: 'settings.upsert', payload: Object.assign({}, out.settings, { activeProgramId: out.activeProgramId || null }) }); return out; }
   async function saveProgram(p) { return patch((d) => { Object.assign(d, p); return d; }); }
   async function setLoad(exId, kg) { return patch((d) => { d.loads[exId] = kg; return d; }); }
   async function addProgram(prog) { const out = await patch((d) => { d.programs.push(prog); return d; }); enqueue({ type: 'program.upsert', payload: prog }); return out; }
   async function updateProgram(id, next) { const out = await patch((d) => { d.programs = d.programs.map((p) => p.id === id ? Object.assign({}, p, next) : p); return d; }); enqueue({ type: 'program.upsert', payload: out.programs.find((p) => p.id === id) }); return out; }
   async function deleteProgram(id) { const out = await patch((d) => { d.programs = d.programs.filter((p) => p.id !== id); if (d.activeProgramId === id) d.activeProgramId = 'pplul'; return d; }); enqueue({ type: 'program.delete', payload: { id } }); return out; }
-  async function setActiveProgram(id) { const out = await patch((d) => { d.activeProgramId = id; d.rotation = 0; return d; }); enqueue({ type: 'program.active', payload: { id } }); return out; }
+  async function setActiveProgram(id) {
+    const out = await patch((d) => { d.activeProgramId = id; d.rotation = 0; return d; });
+    // البرنامج المختار بيتحفظ على السيرفر جوه settings عشان ميرجعش فاضي بعد الخروج والدخول
+    enqueue({ type: 'settings.upsert', payload: Object.assign({}, out.settings, { activeProgramId: id || null }) });
+    return out;
+  }
   async function saveCoach(msgs) { return patch((d) => { d.coach = msgs.slice(-40); return d; }); }
 
   function exportJSON() {
